@@ -74,6 +74,16 @@ DAW, copy it to the VST3 folder:
 
 If you move or rename the repository folder, build again.
 
+### Sharing with Windows users (no tools needed)
+
+`.github/workflows/windows-build.yml` builds two ready-to-share packages on GitHub
+(push to the `windows-build` branch, then download the run's artifacts):
+**ObjectSynth-Windows** (VST3, standalone exe, dataset presets) and
+**ObjectSynth-Camera-Windows** (the CV folder, a portable Python with every package
+and the SAM model). The plugin looks for such a camera kit in `C:\ObjectSynth` or
+`Documents/ObjectSynth` before falling back to this checkout. Install steps for the
+recipients are in `packaging/windows/LEGGIMI*.txt`.
+
 ## 4. Camera permission
 
 - macOS: the first time you press **FROM CAMERA**, macOS asks whether Terminal may

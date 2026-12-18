@@ -48,8 +48,10 @@ tastiera MIDI, attivala in "Active MIDI inputs".
 
 IL PULSANTE "FROM CAMERA"
 -------------------------
-In questa versione non funziona ancora: serve la parte di Computer Vision
-(Python + modello SAM), che arrivera' in un pacchetto separato.
+Per fotografare un oggetto e trasformarlo in un suono serve anche il
+pacchetto ObjectSynth-Camera-Windows (Python + modello SAM, circa 1 GB):
+segui il suo LEGGIMI-camera.txt. Senza quel pacchetto il pulsante mostra
+"Camera kit not found" e tutto il resto del synth funziona normalmente.
 
 
 PROBLEMI?

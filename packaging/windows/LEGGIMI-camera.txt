@@ -1,0 +1,64 @@
+ObjectSynth - Camera (Computer Vision) per Windows
+==================================================
+
+Serve per il pulsante FROM CAMERA: fotografi un oggetto e il synth crea un
+suono dalla sua forma.
+Contiene gia' tutto: Python, le librerie (PyTorch, Ultralytics, OpenCV) e il
+modello SAM. Non devi installare nient'altro e non serve internet.
+
+
+1. PRIMA: IL PLUGIN NUOVO
+-------------------------
+Installa (o reinstalla) ObjectSynth.vst3 dal pacchetto ObjectSynth-Windows
+che ti e' arrivato insieme a questo: solo la versione nuova sa dove trovare
+la camera. Se avevi gia' la vecchia, sostituisci la cartella in
+C:\Program Files\Common Files\VST3.
+
+
+2. ESTRAI IN C:\ObjectSynth
+---------------------------
+a) Tasto destro sullo zip > Proprieta' > se c'e', spunta "Sblocca" > OK.
+b) Tasto destro sullo zip > Estrai tutto...
+c) Nella casella della destinazione cancella tutto e scrivi:   C:\
+   poi premi Estrai. Ci vuole qualche minuto (sono migliaia di file).
+d) Alla fine deve esistere:
+       C:\ObjectSynth\CV
+       C:\ObjectSynth\python
+       C:\ObjectSynth\LEGGIMI-camera.txt
+   (Va bene anche Documenti\ObjectSynth con le stesse cartelle dentro.)
+
+
+3. PERMESSO DELLA FOTOCAMERA
+---------------------------
+Impostazioni > Privacy e sicurezza > Fotocamera:
+  - "Accesso alla fotocamera": attivo
+  - "Consenti alle app desktop di accedere alla fotocamera": attivo
+
+
+4. USALA
+--------
+In ObjectSynth (dentro FL Studio o ObjectSynth.exe) premi FROM CAMERA.
+Si aprono una finestra nera (prompt dei comandi) e la finestra della camera:
+  1) SPAZIO scatta la foto, INVIO la tiene (R per rifarla).
+  2) Clic SINISTRO sull'oggetto, clic DESTRO sulla mano o sullo sfondo da
+     escludere, poi INVIO per ritagliare l'oggetto. Puoi aggiungere punti e
+     premere INVIO di nuovo; S tiene il ritaglio (R cancella i punti).
+  3) Scrivi il nome dell'oggetto nella finestra nera e premi INVIO.
+Il suono viene caricato nel synth e salvato in C:\ObjectSynth\camera-acquired-presets
+(lo riapri quando vuoi con OPEN PRESET).
+La prima volta il modello ci mette qualche secondo in piu' a partire.
+
+
+PROBLEMI?
+---------
+- "Camera kit not found": la cartella non e' nel posto giusto. Deve essere
+  C:\ObjectSynth\CV, non C:\ObjectSynth\ObjectSynth\CV o
+  C:\ObjectSynth-Camera-Windows\ObjectSynth\CV.
+- "Python not found": l'estrazione non e' finita o e' stata interrotta:
+  cancella C:\ObjectSynth ed estrai di nuovo.
+- Immagine nera o nessuna camera: controlla il punto 3 e chiudi le app che
+  usano la camera (Teams, Zoom, Discord...).
+- Errore durante l'estrazione ("percorso troppo lungo"): estrai proprio in C:\
+  come al punto 2c, non nella cartella Download.
+- La finestra nera si chiude subito con un errore: fai una foto dello
+  schermo e mandala a Giacomo.

@@ -14,8 +14,11 @@
 // its outcome to a result file, which poll() picks up: "OK\n<preset path>",
 // "ERROR\n<message>" or "CANCELLED\n<message>".
 //
-// The CV folder and its Python come from the build (OBJECTSYNTH_REPO_DIR, set
-// by CMake to this checkout), so this only works on the machine that built it.
+// Where the CV folder and its Python are, first match wins:
+//  1. a camera kit (CV/ + a portable python/), as shared with the Windows
+//     package: C:\ObjectSynth on Windows, or Documents/ObjectSynth;
+//  2. this checkout (OBJECTSYNTH_REPO_DIR, set by CMake) with its .venv, so a
+//     plugin built from the repository keeps working on that machine.
 class CameraPipeline
 {
 public:
@@ -29,8 +32,24 @@ public:
         juce::String message;
     };
 
+    // Folders a camera kit is looked for in, most likely first.
+    static std::vector<juce::File> kitDirectories()
+    {
+        std::vector<juce::File> folders;
+       #if JUCE_WINDOWS
+        folders.push_back(juce::File(juce::SystemStats::getEnvironmentVariable("SystemDrive", "C:")
+                                     + "\\ObjectSynth"));
+       #endif
+        folders.push_back(juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                              .getChildFile("ObjectSynth"));
+        return folders;
+    }
+
     static juce::File repoDirectory()
     {
+        for (const auto& kit : kitDirectories())
+            if (kit.getChildFile("CV").getChildFile("run_pipeline.py").existsAsFile())
+                return kit;
        #ifdef OBJECTSYNTH_REPO_DIR
         return juce::File(OBJECTSYNTH_REPO_DIR);
        #else
@@ -39,9 +58,15 @@ public:
     }
 
     static juce::File cvDirectory() { return repoDirectory().getChildFile("CV"); }
+
+    // The kit's portable Python, else the checkout's virtual environment.
     static juce::File python()
     {
-        return repoDirectory().getChildFile(isWindows ? ".venv/Scripts/python.exe" : ".venv/bin/python");
+        const auto root = repoDirectory();
+        const auto portable = root.getChildFile(isWindows ? "python/python.exe" : "python/bin/python3");
+        if (portable.existsAsFile())
+            return portable;
+        return root.getChildFile(isWindows ? ".venv/Scripts/python.exe" : ".venv/bin/python");
     }
 
     bool isRunning() const noexcept { return running; }
@@ -53,14 +78,14 @@ public:
         const auto script = cvDirectory().getChildFile("run_pipeline.py");
         if (!script.existsAsFile())
         {
-            message = "CV pipeline not found: " + script.getFullPathName()
-                      + " (build the plugin from your checkout, see README.md)";
+            message = "Camera kit not found: extract it to " + kitDirectories().front().getFullPathName()
+                      + " (LEGGIMI-camera.txt), or build the plugin from your checkout (README.md)";
             return false;
         }
         if (!python().existsAsFile())
         {
             message = "Python not found: " + python().getFullPathName()
-                      + " (create the .venv, see README.md)";
+                      + " (camera kit incomplete, or create the .venv, see README.md)";
             return false;
         }
 
@@ -172,8 +197,12 @@ private:
     {
         const auto launcher = folder.getChildFile("ObjectSynthCamera.bat");
         const auto q = [](const juce::File& f) { return f.getFullPathName().quoted(); };
+        // UTF-8 for the lines below (user folders with accents) and for the
+        // files Python reads and writes (object names with accents).
         const auto text =
             "@echo off\n"
+            "chcp 65001 >nul\n"
+            "set PYTHONUTF8=1\n"
             "cd /d " + q(cvDirectory()) + " || exit /b 1\n"
             + q(python()) + " run_pipeline.py --result-file " + q(resultFile) + "\n"
             "set status=%errorlevel%\n"

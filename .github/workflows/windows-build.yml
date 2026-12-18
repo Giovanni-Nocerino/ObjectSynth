@@ -1,9 +1,19 @@
-# Builds the Windows version of ObjectSynth (VST3 + Standalone) on a GitHub
-# Windows machine and uploads a ready-to-share package as the run's artifact:
-#   ObjectSynth-Windows/ObjectSynth.vst3   -> C:\Program Files\Common Files\VST3
-#   ObjectSynth-Windows/ObjectSynth.exe    standalone app
-#   ObjectSynth-Windows/dataset-presets/   the 100 presets from the dataset photos
-#   ObjectSynth-Windows/LEGGIMI.txt        install steps (Italian)
+# Builds the Windows packages of ObjectSynth on GitHub Windows machines and
+# uploads them as the run's artifacts, ready to share:
+#
+# ObjectSynth-Windows (plugin job)
+#   ObjectSynth.vst3     -> C:\Program Files\Common Files\VST3
+#   ObjectSynth.exe      standalone app
+#   dataset-presets/     the 100 presets from the dataset photos
+#   LEGGIMI.txt          install steps (Italian)
+#
+# ObjectSynth-Camera-Windows (camera-kit job), extracted to C:\ObjectSynth
+#   ObjectSynth/CV/      the CV pipeline + models/sam2.1_b.pt
+#   ObjectSynth/python/  a portable Python 3.12 with CV/requirements.txt
+#   ObjectSynth/LEGGIMI-camera.txt
+#   The plugin finds the kit there (Source/CameraPipeline.h), so FROM CAMERA
+#   works with nothing else installed and without internet.
+#
 # Runs on every push to the windows-build branch, or by hand from the Actions tab.
 name: Windows build
 
@@ -13,7 +23,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  plugin:
     runs-on: windows-latest
     defaults:
       run:
@@ -36,7 +46,8 @@ jobs:
           New-Item -ItemType Directory -Force $out | Out-Null
           Copy-Item -Recurse "$artefacts/VST3/ObjectSynth.vst3" $out
           Copy-Item "$artefacts/Standalone/ObjectSynth.exe" $out
-          Copy-Item -Recurse dataset-presets $out
+          New-Item -ItemType Directory -Force "$out/dataset-presets" | Out-Null
+          Copy-Item dataset-presets/*.ospreset "$out/dataset-presets"
           Copy-Item packaging/windows/LEGGIMI.txt $out
           Get-ChildItem -Recurse $out | Select-Object -First 20 FullName, Length
 
@@ -44,4 +55,85 @@ jobs:
         with:
           name: ObjectSynth-Windows
           path: package/
+          if-no-files-found: error
+
+  camera-kit:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # A full Python install is relocatable on Windows (python.exe finds its
+      # Lib next to itself): copy it into the kit, then install the CV
+      # packages into that copy.
+      - name: Portable Python with the CV packages
+        run: |
+          $kit = "kit/ObjectSynth"
+          New-Item -ItemType Directory -Force $kit | Out-Null
+          $prefix = python -c "import sys; print(sys.base_prefix)"
+          Copy-Item -Recurse $prefix "$kit/python"
+          & "$kit/python/python.exe" -m pip install --no-cache-dir --no-warn-script-location -r CV/requirements.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      # torch and OpenCV need the Visual C++ runtime, which a PC without the
+      # Redistributable lacks: put the DLLs next to python.exe (app-local).
+      - name: Visual C++ runtime next to python.exe
+        run: |
+          $dest = "kit/ObjectSynth/python"
+          foreach ($dll in "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll",
+                           "msvcp140_atomic_wait.dll", "msvcp140_codecvt_ids.dll",
+                           "vcruntime140.dll", "vcruntime140_1.dll", "concrt140.dll", "vcomp140.dll") {
+            $source = Join-Path $env:SystemRoot "System32/$dll"
+            if ((Test-Path $source) -and -not (Test-Path "$dest/$dll")) { Copy-Item $source $dest }
+          }
+          Get-ChildItem $dest -Filter *.dll | Select-Object Name, Length
+
+      - name: CV scripts and SAM model
+        run: |
+          $cv = "kit/ObjectSynth/CV"
+          New-Item -ItemType Directory -Force "$cv/models" | Out-Null
+          Copy-Item CV/*.py, CV/requirements.txt $cv
+          curl.exe -L --fail --retry 3 -o "$cv/models/sam2.1_b.pt" https://github.com/ultralytics/assets/releases/download/v8.4.0/sam2.1_b.pt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item packaging/windows/LEGGIMI-camera.txt kit/ObjectSynth
+
+      # Headers and import libraries only serve to build C++ extensions:
+      # dropping them makes the kit smaller and its longest paths shorter.
+      - name: Trim
+        run: |
+          $python = "kit/ObjectSynth/python"
+          $packages = "$python/Lib/site-packages"
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue `
+            "$packages/torch/include", "$packages/torch/share", "$python/include", "$python/libs", "$python/Lib/test"
+          Get-ChildItem "$packages/torch/lib" -Filter *.lib -ErrorAction SilentlyContinue | Remove-Item -Force
+          $root = (Resolve-Path kit).Path
+          $files = Get-ChildItem -Recurse -File kit
+          "Kit: {0:N0} files, {1:N0} MB" -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB)
+          $longest = $files | ForEach-Object { $_.FullName.Substring($root.Length + 1) } |
+                     Sort-Object Length -Descending | Select-Object -First 3
+          $longest | ForEach-Object { "{0,4} {1}" -f $_.Length, $_ }
+          if ($longest[0].Length -gt 200) { "::warning::Longest kit path is $($longest[0].Length) characters" }
+
+      # Everything FROM CAMERA does after the photo, with the kit's own Python,
+      # on a copy of the kit's CV folder (the test writes files there).
+      - name: Smoke test (SAM mask -> wavetable -> preset)
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          $test = Join-Path $env:RUNNER_TEMP "kit-test"
+          New-Item -ItemType Directory -Force $test | Out-Null
+          Copy-Item -Recurse kit/ObjectSynth/CV $test
+          & kit/ObjectSynth/python/python.exe packaging/windows/smoke_test.py "$test/CV"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ObjectSynth-Camera-Windows
+          path: kit/
           if-no-files-found: error
