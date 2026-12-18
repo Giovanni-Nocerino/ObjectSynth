@@ -1,0 +1,61 @@
+ObjectSynth per Windows
+=======================
+
+Nella cartella trovi:
+  ObjectSynth.vst3   il plugin per FL Studio (e per qualsiasi DAW con VST3)
+  ObjectSynth.exe    lo stesso synth come app da sola, senza DAW
+  dataset-presets    100 suoni ricavati dalle foto degli oggetti
+  LEGGIMI.txt        questo file
+
+
+1. INSTALLA IL PLUGIN
+---------------------
+a) Estrai lo zip (tasto destro > Estrai tutto). Non lavorare dentro lo zip.
+b) Copia la cartella "ObjectSynth.vst3" in:
+
+       C:\Program Files\Common Files\VST3
+
+   Windows chiede il permesso di amministratore: premi Continua.
+   (Se la cartella VST3 non esiste, creala.)
+
+
+2. TROVALO IN FL STUDIO
+-----------------------
+a) Apri FL Studio.
+b) Options > Manage plugins > premi "Find installed plugins" (o "Rescan").
+c) Cerca "ObjectSynth" nella lista e metti la stellina, cosi' compare tra i
+   preferiti.
+d) Nel Channel Rack premi "+" e scegli ObjectSynth.
+
+
+3. CARICA I SUONI DEL DATASET
+-----------------------------
+a) Copia la cartella "dataset-presets" in Documenti (o dove preferisci).
+b) Nel synth premi OPEN PRESET e scegli un file .ospreset
+   (per esempio Airplane.ospreset).
+   Puoi salvare i tuoi suoni con SAVE PRESET.
+
+
+APP DA SOLA (senza FL Studio)
+-----------------------------
+Doppio clic su ObjectSynth.exe. Al primo avvio Windows puo' mostrare
+"Windows ha protetto il PC": premi "Ulteriori informazioni" > "Esegui comunque".
+Il programma non e' firmato perche' e' un progetto universitario, non perche'
+sia pericoloso.
+Nelle impostazioni audio scegli la scheda audio e, se vuoi suonare con una
+tastiera MIDI, attivala in "Active MIDI inputs".
+
+
+IL PULSANTE "FROM CAMERA"
+-------------------------
+In questa versione non funziona ancora: serve la parte di Computer Vision
+(Python + modello SAM), che arrivera' in un pacchetto separato.
+
+
+PROBLEMI?
+---------
+- FL Studio non trova il plugin: controlla che il percorso sia esattamente
+  C:\Program Files\Common Files\VST3\ObjectSynth.vst3 e rifai "Find installed
+  plugins".
+- Il plugin non si apre dopo averlo scaricato: tasto destro sullo zip >
+  Proprieta' > spunta "Sblocca" > OK, poi estrai di nuovo.

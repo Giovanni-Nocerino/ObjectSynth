@@ -1,0 +1,47 @@
+# Builds the Windows version of ObjectSynth (VST3 + Standalone) on a GitHub
+# Windows machine and uploads a ready-to-share package as the run's artifact:
+#   ObjectSynth-Windows/ObjectSynth.vst3   -> C:\Program Files\Common Files\VST3
+#   ObjectSynth-Windows/ObjectSynth.exe    standalone app
+#   ObjectSynth-Windows/dataset-presets/   the 100 presets from the dataset photos
+#   ObjectSynth-Windows/LEGGIMI.txt        install steps (Italian)
+# Runs on every push to the windows-build branch, or by hand from the Actions tab.
+name: Windows build
+
+on:
+  push:
+    branches: [windows-build]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      # Static MSVC runtime: the plugin does not need the Visual C++
+      # Redistributable on the friends' PCs.
+      - name: Configure
+        run: cmake -S ObjectSynth -B build -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+
+      - name: Build
+        run: cmake --build build --config Release --target ObjectSynth_VST3 ObjectSynth_Standalone --parallel
+
+      - name: Package
+        run: |
+          $artefacts = "build/ObjectSynth_artefacts/Release"
+          $out = "package/ObjectSynth-Windows"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item -Recurse "$artefacts/VST3/ObjectSynth.vst3" $out
+          Copy-Item "$artefacts/Standalone/ObjectSynth.exe" $out
+          Copy-Item -Recurse dataset-presets $out
+          Copy-Item packaging/windows/LEGGIMI.txt $out
+          Get-ChildItem -Recurse $out | Select-Object -First 20 FullName, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ObjectSynth-Windows
+          path: package/
+          if-no-files-found: error
